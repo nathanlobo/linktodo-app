@@ -125,14 +125,38 @@ class _AddEditLinkSheetState extends ConsumerState<AddEditLinkSheet> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(widget.linkToEdit == null ? 'Link added!' : 'Link updated!'),
+            backgroundColor: Colors.green,
           ),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        final isOfflineError = e.toString().contains('offline') || 
+                               e.toString().contains('internet') ||
+                               e.toString().contains('Network');
+        
+        if (isOfflineError) {
+          Navigator.pop(context);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(e.toString()),
+              backgroundColor: Colors.orange,
+              duration: const Duration(seconds: 4),
+              action: SnackBarAction(
+                label: 'OK',
+                textColor: Colors.white,
+                onPressed: () {},
+              ),
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Error: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
       }
     }
   }
@@ -263,6 +287,7 @@ class _AddEditLinkSheetState extends ConsumerState<AddEditLinkSheet> {
                 categories.when(
                   data: (categoryList) {
                     return DropdownButtonFormField<String>(
+                      // ignore: deprecated_member_use
                       value: _selectedCategoryId,
                       decoration: const InputDecoration(
                         labelText: 'Category (optional)',

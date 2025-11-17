@@ -36,15 +36,33 @@ class LinkCard extends ConsumerWidget {
     }
   }
 
-  Future<void> _toggleFavorite(WidgetRef ref) async {
+  Future<void> _toggleFavorite(BuildContext context, WidgetRef ref) async {
     final userId = ref.read(authStateProvider).value?.uid;
     if (userId == null) return;
 
-    await ref.read(firestoreServiceProvider).toggleFavorite(
-          userId,
-          link.id,
-          !link.favorite,
+    try {
+      await ref.read(firestoreServiceProvider).toggleFavorite(
+            userId,
+            link.id,
+            !link.favorite,
+          );
+    } catch (e) {
+      if (context.mounted) {
+        final isOfflineError = e.toString().contains('offline') || 
+                               e.toString().contains('internet') ||
+                               e.toString().contains('Network');
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(isOfflineError 
+                ? 'Favorite updated offline. Will sync when online.'
+                : 'Error: $e'),
+            backgroundColor: isOfflineError ? Colors.orange : Colors.red,
+            duration: Duration(seconds: isOfflineError ? 3 : 2),
+          ),
         );
+      }
+    }
   }
 
   Future<void> _deleteLink(BuildContext context, WidgetRef ref) async {
@@ -70,11 +88,33 @@ class LinkCard extends ConsumerWidget {
     );
 
     if (confirmed == true) {
-      await ref.read(firestoreServiceProvider).deleteLink(userId, link.id);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Link deleted')),
-        );
+      try {
+        await ref.read(firestoreServiceProvider).deleteLink(userId, link.id);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Link deleted'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      } catch (e) {
+        if (context.mounted) {
+          final isOfflineError = e.toString().contains('offline') || 
+                                 e.toString().contains('internet') ||
+                                 e.toString().contains('locally') ||
+                                 e.toString().contains('Network');
+          
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(isOfflineError 
+                  ? e.toString()
+                  : 'Error deleting link: $e'),
+              backgroundColor: isOfflineError ? Colors.orange : Colors.red,
+              duration: Duration(seconds: isOfflineError ? 3 : 2),
+            ),
+          );
+        }
       }
     }
   }
@@ -163,7 +203,7 @@ class LinkCard extends ConsumerWidget {
                           link.favorite ? Icons.favorite : Icons.favorite_border,
                           color: link.favorite ? Colors.red : null,
                         ),
-                        onPressed: () => _toggleFavorite(ref),
+                        onPressed: () => _toggleFavorite(context, ref),
                       ),
                     ],
                   ),

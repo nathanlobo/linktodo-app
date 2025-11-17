@@ -4,8 +4,6 @@ import 'package:http/http.dart' as http;
 /// Service for fetching link previews via API
 /// Supports linkpreview.net and linkpreview.io
 class LinkPreviewService {
-  // TODO: Replace with your API key from linkpreview.net or linkpreview.io
-  // Option 1: Hardcode for development (NOT for production)
   static const String _apiKey = 'a7967192ca4afcc12216985ca352559f';
   
   // Option 2: Use environment variables (better security)

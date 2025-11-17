@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'dart:io';
 
 /// Service for Firebase Authentication operations
 class AuthService {
@@ -17,8 +18,12 @@ class AuthService {
         email: email,
         password: password,
       );
+    } on SocketException {
+      throw 'No internet connection. Please check your network.';
     } on FirebaseAuthException catch (e) {
       throw _handleAuthException(e);
+    } catch (e) {
+      throw 'An unexpected error occurred. Please try again.';
     }
   }
 
@@ -29,8 +34,12 @@ class AuthService {
         email: email,
         password: password,
       );
+    } on SocketException {
+      throw 'No internet connection. Please check your network.';
     } on FirebaseAuthException catch (e) {
       throw _handleAuthException(e);
+    } catch (e) {
+      throw 'An unexpected error occurred. Please try again.';
     }
   }
 
@@ -38,8 +47,12 @@ class AuthService {
   Future<void> sendPasswordResetEmail(String email) async {
     try {
       await _auth.sendPasswordResetEmail(email: email);
+    } on SocketException {
+      throw 'No internet connection. Please check your network.';
     } on FirebaseAuthException catch (e) {
       throw _handleAuthException(e);
+    } catch (e) {
+      throw 'An unexpected error occurred. Please try again.';
     }
   }
 
@@ -63,6 +76,8 @@ class AuthService {
         return 'Password should be at least 6 characters.';
       case 'too-many-requests':
         return 'Too many attempts. Try again later.';
+      case 'network-request-failed':
+        return 'Network error. Please check your connection.';
       default:
         return e.message ?? 'Authentication error occurred.';
     }

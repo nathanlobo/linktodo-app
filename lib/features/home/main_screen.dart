@@ -6,6 +6,9 @@ import '../favorites/favorites_screen.dart';
 import '../categories/categories_screen.dart';
 import '../notepad/notepad_screen.dart';
 import '../profile/profile_screen.dart';
+import '../shared/services/connectivity_service.dart';
+import '../shared/providers/firestore_providers.dart';
+import '../auth/auth_controller.dart';
 import 'home_screen.dart';
 import 'add_edit_link_sheet.dart';
 
@@ -19,6 +22,8 @@ class MainScreen extends ConsumerStatefulWidget {
 class _MainScreenState extends ConsumerState<MainScreen> {
   int _currentIndex = 0;
   StreamSubscription? _intentDataStreamSubscription;
+  StreamSubscription? _connectivitySubscription;
+  bool _wasOffline = false;
 
   final List<Widget> _screens = const [
     HomeScreen(),
@@ -50,11 +55,50 @@ class _MainScreenState extends ConsumerState<MainScreen> {
         ReceiveSharingIntent.instance.reset();
       }
     });
+    
+    // Listen to connectivity changes for auto-sync
+    _listenToConnectivity();
+  }
+
+  void _listenToConnectivity() {
+    // Use addPostFrameCallback to access ref after build
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _connectivitySubscription = ref.read(connectivityServiceProvider)
+          .connectivityStream.listen((result) async {
+        final isOnline = ref.read(connectivityServiceProvider).isConnected(result);
+        
+        // Auto-sync when coming back online
+        if (isOnline && _wasOffline) {
+          final userId = ref.read(authStateProvider).value?.uid;
+          if (userId != null) {
+            try {
+              final firestoreService = ref.read(firestoreServiceProvider);
+              final syncedCount = await firestoreService.syncOfflineLinks(userId);
+              
+              if (mounted && syncedCount > 0) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Back online! Synced $syncedCount offline links.'),
+                    backgroundColor: Colors.green,
+                    duration: const Duration(seconds: 3),
+                  ),
+                );
+              }
+            } catch (e) {
+              debugPrint('Auto-sync failed: $e');
+            }
+          }
+        }
+        
+        _wasOffline = !isOnline;
+      });
+    });
   }
 
   @override
   void dispose() {
     _intentDataStreamSubscription?.cancel();
+    _connectivitySubscription?.cancel();
     super.dispose();
   }
 
@@ -74,10 +118,61 @@ class _MainScreenState extends ConsumerState<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isOnline = ref.watch(connectivityStatusProvider).value ?? false;
+    
     return Scaffold(
       appBar: AppBar(
         title: const Text('LinkHub'),
         actions: [
+          // Connectivity indicator
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Center(
+              child: Tooltip(
+                message: isOnline ? 'Online' : 'Offline',
+                child: Icon(
+                  isOnline ? Icons.cloud_done : Icons.cloud_off,
+                  color: isOnline ? Colors.green : Colors.grey,
+                  size: 20,
+                ),
+              ),
+            ),
+          ),
+          // Sync button
+          if (!isOnline)
+            IconButton(
+              icon: const Icon(Icons.sync, color: Colors.orange),
+              tooltip: 'Sync offline changes',
+              onPressed: () async {
+                final userId = ref.read(authStateProvider).value?.uid;
+                if (userId == null) return;
+                
+                try {
+                  final firestoreService = ref.read(firestoreServiceProvider);
+                  final syncedCount = await firestoreService.syncOfflineLinks(userId);
+                  
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(syncedCount > 0 
+                          ? 'Synced $syncedCount offline links!' 
+                          : 'No offline changes to sync'),
+                        backgroundColor: syncedCount > 0 ? Colors.green : Colors.grey,
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Sync failed: Check connection'),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                  }
+                }
+              },
+            ),
           // Notepad button
           IconButton(
             icon: const Icon(Icons.note_outlined),
