@@ -46,11 +46,27 @@ class LinkCard extends ConsumerWidget {
             link.id,
             !link.favorite,
           );
+      
+      // Refresh providers to update UI
+      ref.invalidate(userLinksProvider);
+      ref.invalidate(favoriteLinksProvider);
+      if (link.categoryId != null) {
+        ref.invalidate(linksByCategoryProvider(link.categoryId!));
+      }
     } catch (e) {
       if (context.mounted) {
         final isOfflineError = e.toString().contains('offline') || 
                                e.toString().contains('internet') ||
                                e.toString().contains('Network');
+        
+        // Refresh even on offline to show local changes
+        if (isOfflineError) {
+          ref.invalidate(userLinksProvider);
+          ref.invalidate(favoriteLinksProvider);
+          if (link.categoryId != null) {
+            ref.invalidate(linksByCategoryProvider(link.categoryId!));
+          }
+        }
         
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -90,6 +106,14 @@ class LinkCard extends ConsumerWidget {
     if (confirmed == true) {
       try {
         await ref.read(firestoreServiceProvider).deleteLink(userId, link.id);
+        
+        // Refresh providers to update UI
+        ref.invalidate(userLinksProvider);
+        ref.invalidate(favoriteLinksProvider);
+        if (link.categoryId != null) {
+          ref.invalidate(linksByCategoryProvider(link.categoryId!));
+        }
+        
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -104,6 +128,15 @@ class LinkCard extends ConsumerWidget {
                                  e.toString().contains('internet') ||
                                  e.toString().contains('locally') ||
                                  e.toString().contains('Network');
+          
+          // Refresh even on offline to show local changes
+          if (isOfflineError) {
+            ref.invalidate(userLinksProvider);
+            ref.invalidate(favoriteLinksProvider);
+            if (link.categoryId != null) {
+              ref.invalidate(linksByCategoryProvider(link.categoryId!));
+            }
+          }
           
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -198,6 +231,26 @@ class LinkCard extends ConsumerWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      // Offline indicator
+                      Consumer(
+                        builder: (context, ref, child) {
+                          // Show offline icon only if link is not synced
+                          if (!link.synced) {
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: Tooltip(
+                                message: 'Not synced - saved offline',
+                                child: Icon(
+                                  Icons.cloud_off,
+                                  size: 18,
+                                  color: Colors.orange[700],
+                                ),
+                              ),
+                            );
+                          }
+                          return const SizedBox.shrink();
+                        },
+                      ),
                       IconButton(
                         icon: Icon(
                           link.favorite ? Icons.favorite : Icons.favorite_border,
@@ -243,24 +296,52 @@ class LinkCard extends ConsumerWidget {
                     const SizedBox(height: 8),
                   ],
 
-                  // Footer (category + timestamp)
+                  // Footer (category + timestamp + actions)
                   Row(
                     children: [
                       // Category chip
                       if (link.categoryId != null)
                         Flexible(
-                          child: Chip(
-                            label: const Text(
-                              'Category',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            padding: EdgeInsets.zero,
-                            visualDensity: VisualDensity.compact,
+                          child: Consumer(
+                            builder: (context, ref, child) {
+                              final categoriesAsync = ref.watch(userCategoriesProvider);
+                              return categoriesAsync.when(
+                                data: (categories) {
+                                  final category = categories.firstWhere(
+                                    (cat) => cat.id == link.categoryId,
+                                    orElse: () => categories.first,
+                                  );
+                                  return Chip(
+                                    label: Text(
+                                      category.name,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    padding: EdgeInsets.zero,
+                                    visualDensity: VisualDensity.compact,
+                                    avatar: Icon(
+                                      Icons.category,
+                                      size: 16,
+                                      color: Theme.of(context).colorScheme.primary,
+                                    ),
+                                  );
+                                },
+                                loading: () => const Chip(
+                                  label: Text('Category'),
+                                padding: EdgeInsets.zero,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              error: (error, _) => const Chip(
+                                label: Text('Category'),
+                                padding: EdgeInsets.zero,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              );
+                            },
                           ),
                         ),
                       const SizedBox(width: 8),
                       // Timestamp
-                      Flexible(
+                      Expanded(
                         child: Text(
                           _formatDate(link.createdAt),
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -269,6 +350,34 @@ class LinkCard extends ConsumerWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  
+                  // Edit and Delete buttons
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.edit, size: 20),
+                        onPressed: () {
+                          showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: Colors.transparent,
+                            builder: (context) => AddEditLinkSheet(linkToEdit: link),
+                          );
+                        },
+                        tooltip: 'Edit link',
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete, size: 20),
+                        onPressed: () => _deleteLink(context, ref),
+                        tooltip: 'Delete link',
+                        color: Colors.red[700],
+                        visualDensity: VisualDensity.compact,
                       ),
                     ],
                   ),

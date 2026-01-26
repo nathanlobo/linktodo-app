@@ -1,1 +1,13 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"linkhub-pavani","appId":"1:760709742016:android:50aa2a4d0b6ff0b1afdc25","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"linkhub-pavani","configurations":{"android":"1:760709742016:android:50aa2a4d0b6ff0b1afdc25","ios":"1:760709742016:ios:0b4be68a2e213418afdc25","macos":"1:760709742016:ios:0b4be68a2e213418afdc25","web":"1:760709742016:web:da25ccfeab16787aafdc25","windows":"1:760709742016:web:ed1dc32fb81f9175afdc25"}}}}}}
+{"flutter":
+  {"platforms":
+    {"android":
+      {"default":
+       {"projectId":"linkhub-pavani",
+        "appId":"1:760709742016:android:50aa2a4d0b6ff0b1afdc25",
+        "fileOutput":"android/app/google-services.json"}},
+        "dart":{"lib/firebase_options.dart":{"projectId":"linkhub-pavani",
+        "configurations":{"android":"1:760709742016:android:50aa2a4d0b6ff0b1afdc25",
+        "ios":"1:760709742016:ios:0b4be68a2e213418afdc25",
+        "macos":"1:760709742016:ios:0b4be68a2e213418afdc25",
+        "web":"1:760709742016:web:da25ccfeab16787aafdc25",
+        "windows":"1:760709742016:web:ed1dc32fb81f9175afdc25"}}}}}}

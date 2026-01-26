@@ -12,6 +12,7 @@ class LinkItem {
   final bool favorite;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final bool synced; // Track if link is synced to cloud
 
   LinkItem({
     required this.id,
@@ -24,6 +25,7 @@ class LinkItem {
     this.favorite = false,
     required this.createdAt,
     required this.updatedAt,
+    this.synced = true, // Default to true for cloud data
   });
 
   /// Create LinkItem from Firestore document
@@ -40,6 +42,24 @@ class LinkItem {
       favorite: data['favorite'] ?? false,
       createdAt: (data['createdAt'] as Timestamp).toDate(),
       updatedAt: (data['updatedAt'] as Timestamp).toDate(),
+      synced: true, // Firestore data is always synced
+    );
+  }
+
+  /// Create LinkItem from local database
+  factory LinkItem.fromLocalDb(Map<String, dynamic> data) {
+    return LinkItem(
+      id: data['id'] as String,
+      url: data['url'] as String,
+      title: data['title'] as String,
+      description: data['description'] as String? ?? '',
+      imageUrl: data['imageUrl'] as String?,
+      domain: data['domain'] as String? ?? '',
+      categoryId: data['categoryId'] as String?,
+      favorite: (data['favorite'] as int) == 1,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(data['createdAt'] as int),
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(data['updatedAt'] as int),
+      synced: (data['synced'] as int) == 1,
     );
   }
 
@@ -70,6 +90,7 @@ class LinkItem {
     bool? favorite,
     DateTime? createdAt,
     DateTime? updatedAt,
+    bool? synced,
   }) {
     return LinkItem(
       id: id ?? this.id,
@@ -82,6 +103,7 @@ class LinkItem {
       favorite: favorite ?? this.favorite,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      synced: synced ?? this.synced,
     );
   }
 }

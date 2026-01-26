@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' hide Category;
 import 'dart:io';
 import '../models/link_item.dart';
 import '../models/category.dart';
@@ -205,13 +206,13 @@ class FirestoreService {
           syncedCount++;
         } catch (e) {
           // Continue syncing other links even if one fails
-          print('Error syncing link ${linkMap['id']}: $e');
+          debugPrint('Error syncing link ${linkMap['id']}: $e');
         }
       }
 
       return syncedCount;
     } catch (e) {
-      print('Error during sync: $e');
+      debugPrint('Error during sync: $e');
       return 0;
     }
   }
@@ -361,7 +362,7 @@ class FirestoreService {
       return;
     } catch (e) {
       // Already saved locally, just log the error
-      print('Error syncing notepad to cloud: $e');
+      debugPrint('Error syncing notepad to cloud: $e');
     }
   }
 

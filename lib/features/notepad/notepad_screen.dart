@@ -16,6 +16,30 @@ class _NotepadScreenState extends ConsumerState<NotepadScreen> {
   bool _isInitialized = false;
 
   @override
+  void initState() {
+    super.initState();
+    _loadNotepad();
+  }
+
+  Future<void> _loadNotepad() async {
+    final userId = ref.read(authStateProvider).value?.uid;
+    if (userId == null) return;
+
+    try {
+      final content = await ref.read(notepadContentProvider(userId).future);
+      if (mounted && !_isInitialized) {
+        _controller.text = content;
+        setState(() {
+          _isInitialized = true;
+        });
+      }
+    } catch (e) {
+      // Handle error silently or show message
+      debugPrint('Error loading notepad: $e');
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
@@ -28,6 +52,9 @@ class _NotepadScreenState extends ConsumerState<NotepadScreen> {
     try {
       final saveNotepad = ref.read(saveNotepadProvider);
       await saveNotepad(userId, _controller.text);
+      
+      // Invalidate the provider so it refreshes on next load
+      ref.invalidate(notepadContentProvider(userId));
       
       setState(() {
         _hasUnsavedChanges = false;
@@ -94,10 +121,16 @@ class _NotepadScreenState extends ConsumerState<NotepadScreen> {
       ),
       body: notepadAsync.when(
         data: (content) {
-          // Set initial content only once
-          if (!_isInitialized) {
-            _controller.text = content;
-            _isInitialized = true;
+          // Load content if not initialized
+          if (!_isInitialized && content.isNotEmpty) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && !_isInitialized) {
+                _controller.text = content;
+                setState(() {
+                  _isInitialized = true;
+                });
+              }
+            });
           }
           
           return Padding(

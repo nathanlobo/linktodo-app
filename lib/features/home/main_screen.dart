@@ -75,6 +75,11 @@ class _MainScreenState extends ConsumerState<MainScreen> {
               final firestoreService = ref.read(firestoreServiceProvider);
               final syncedCount = await firestoreService.syncOfflineLinks(userId);
               
+              // Refresh the links list to update UI
+              if (mounted && syncedCount > 0) {
+                ref.invalidate(userLinksProvider);
+              }
+              
               if (mounted && syncedCount > 0) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -151,25 +156,25 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                   final firestoreService = ref.read(firestoreServiceProvider);
                   final syncedCount = await firestoreService.syncOfflineLinks(userId);
                   
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(syncedCount > 0 
-                          ? 'Synced $syncedCount offline links!' 
-                          : 'No offline changes to sync'),
-                        backgroundColor: syncedCount > 0 ? Colors.green : Colors.grey,
-                      ),
-                    );
-                  }
+                  // Refresh the links list to update UI
+                  ref.invalidate(userLinksProvider);
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(syncedCount > 0 
+                        ? 'Synced $syncedCount offline links!' 
+                        : 'No offline changes to sync'),
+                      backgroundColor: syncedCount > 0 ? Colors.green : Colors.grey,
+                    ),
+                  );
                 } catch (e) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Sync failed: Check connection'),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
-                  }
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Sync failed: Check connection'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
                 }
               },
             ),

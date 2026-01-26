@@ -6,13 +6,10 @@ import 'theme/app_theme.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/main_screen.dart';
+import 'features/splash/splash_screen.dart';
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
 
   runApp(
     const ProviderScope(
@@ -30,7 +27,29 @@ class MyApp extends ConsumerWidget {
       title: 'LinkHub',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      home: const AuthGate(),
+      home: FutureBuilder(
+        future: Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform,
+        ),
+        builder: (context, snapshot) {
+          // Show splash screen while initializing
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const SplashScreen();
+          }
+          
+          // Show error if initialization failed
+          if (snapshot.hasError) {
+            return Scaffold(
+              body: Center(
+                child: Text('Error initializing app: ${snapshot.error}'),
+              ),
+            );
+          }
+          
+          // Show auth gate after initialization
+          return const AuthGate();
+        },
+      ),
     );
   }
 }
@@ -53,9 +72,7 @@ class AuthGate extends ConsumerWidget {
           return const LoginScreen();
         }
       },
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
+      loading: () => const SplashScreen(),
       error: (error, _) => Scaffold(
         body: Center(
           child: Text('Error: $error'),

@@ -1,45 +1,149 @@
+# -----------------------
 # Miscellaneous
+# -----------------------
 *.class
 *.log
 *.pyc
 *.swp
 .DS_Store
 .atom/
-.build/
 .buildlog/
 .history
 .svn/
 .swiftpm/
 migrate_working_dir/
+Thumbs.db
+ehthumbs.db
+.AppleDouble
+.LSOverride
 
-# IntelliJ related
-*.iml
-*.ipr
-*.iws
-.idea/
-
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
-
-# Flutter/Dart/Pub related
+# -----------------------
+# Flutter/Dart/Pub
+# -----------------------
 **/doc/api/
-**/ios/Flutter/.last_build_id
 .dart_tool/
+.flutter-plugins
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
 /build/
 /coverage/
-
-# Symbolication related
+lcov.info
 app.*.symbols
-
-# Obfuscation related
 app.*.map.json
 
-# Android Studio will place build artifacts here
+# -----------------------
+# Android
+# -----------------------
+/android/build
+/android/.gradle
+/android/local.properties
+/android/key.properties
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/app/release.keystore
+*.jks
+*.keystore
+
+# -----------------------
+# iOS / macOS
+# -----------------------
+**/ios/Flutter/.last_build_id
+/ios/Flutter/App.framework
+/ios/Flutter/Flutter.framework
+/ios/Flutter/Flutter.podspec
+/ios/Flutter/Generated.xcconfig
+/ios/Flutter/ephemeral/
+/ios/Pods/
+/ios/Podfile.lock
+/macos/Flutter/ephemeral/
+/macos/Pods/
+/macos/Podfile.lock
+**/DerivedData/
+*.xcarchive
+*.xcworkspace/xcuserdata/
+*.playground/xcuserdata/
+*.pbxuser
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+
+# -----------------------
+# Web
+# -----------------------
+/web/canvaskit/
+/web/assets/
+/web/index.html~
+
+# -----------------------
+# Linux / Windows
+# -----------------------
+/linux/flutter/ephemeral/
+/windows/flutter/ephemeral/
+
+# -----------------------
+# IDEs (IntelliJ, VS Code, etc)
+# -----------------------
+*.iml
+*.ipr
+*.iws
+.idea/
+.vscode/
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/tasks.json
+!.vscode/extensions.json
+*.c9/
+*.sublime-workspace
+*.sublime-project
+
+# -----------------------
+# Secrets & Firebase
+# -----------------------
+# Android Secrets
+**/google-services.json
+
+# iOS Secrets
+**/GoogleService-Info.plist
+
+# Firebase Configuration (Generated)
+lib/firebase_options.dart
+
+# General Keys/Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.p8
+*.p12
+*.pfx
+.api_keys
+api_keys.json
+config/secrets.json
+
+# Firebase Logs
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+
+# -----------------------
+# Generated Files / AI
+# -----------------------
+lib/generated/
+lib/generated_bindings/
+lib/generated_plugin_registrant.dart
+.qodo/
+
+# -----------------------
+# Database & Cache
+# -----------------------
+*.db
+*.sqlite
+*.sqlite3
+*.realm
+*.realm.lock
+.cache/
+*.cache
+.tmp/
+tmp/

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:async';
+import 'dart:io';
 import '../shared/models/link_item.dart';
 import '../shared/services/link_preview_service.dart';
 import '../shared/providers/firestore_providers.dart';
+import '../shared/services/connectivity_service.dart';
 import '../auth/auth_controller.dart';
 
 class AddEditLinkSheet extends ConsumerStatefulWidget {
@@ -28,6 +31,8 @@ class _AddEditLinkSheetState extends ConsumerState<AddEditLinkSheet> {
   String? _imageUrl;
   String? _domain;
   bool _isFetchingPreview = false;
+  bool _hasTriedFetch = false;
+  StreamSubscription? _connectivitySubscription;
 
   @override
   void initState() {
@@ -40,6 +45,7 @@ class _AddEditLinkSheetState extends ConsumerState<AddEditLinkSheet> {
       _selectedCategoryId = widget.linkToEdit!.categoryId;
       _imageUrl = widget.linkToEdit!.imageUrl;
       _domain = widget.linkToEdit!.domain;
+      _hasTriedFetch = true; // Already has data
     } else if (widget.initialUrl != null) {
       _urlController.text = widget.initialUrl!;
       // Auto-fetch preview if we have a URL from sharing
@@ -47,6 +53,25 @@ class _AddEditLinkSheetState extends ConsumerState<AddEditLinkSheet> {
         _fetchLinkPreview();
       });
     }
+    
+    // Listen for connectivity changes to auto-fetch when coming online
+    _setupConnectivityListener();
+  }
+
+  void _setupConnectivityListener() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      
+      final connectivityService = ref.read(connectivityServiceProvider);
+      _connectivitySubscription = connectivityService.connectivityStream.listen((result) async {
+        final isOnline = connectivityService.isConnected(result);
+        
+        // Auto-fetch when coming online if not tried yet and URL exists
+        if (isOnline && !_hasTriedFetch && _urlController.text.isNotEmpty && mounted) {
+          await _fetchLinkPreview();
+        }
+      });
+    });
   }
 
   @override
@@ -54,14 +79,32 @@ class _AddEditLinkSheetState extends ConsumerState<AddEditLinkSheet> {
     _urlController.dispose();
     _titleController.dispose();
     _descriptionController.dispose();
+    _connectivitySubscription?.cancel();
     super.dispose();
   }
 
   Future<void> _fetchLinkPreview() async {
     if (_urlController.text.isEmpty) return;
 
+    // Check connectivity first
+    final hasConnection = await ref.read(connectivityServiceProvider).hasConnection();
+    
+    if (!hasConnection) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Device is offline. Cannot load link details. Will auto-load when online.'),
+            backgroundColor: Colors.orange,
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+      return;
+    }
+
     setState(() {
       _isFetchingPreview = true;
+      _hasTriedFetch = true;
     });
 
     try {
@@ -77,13 +120,29 @@ class _AddEditLinkSheetState extends ConsumerState<AddEditLinkSheet> {
           _isFetchingPreview = false;
         });
       }
+    } on SocketException {
+      if (mounted) {
+        setState(() {
+          _isFetchingPreview = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Network error. Check your connection.'),
+            backgroundColor: Colors.orange,
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
     } catch (e) {
       if (mounted) {
         setState(() {
           _isFetchingPreview = false;
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to fetch preview: $e')),
+          SnackBar(
+            content: Text('Failed to fetch preview: $e'),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     }
@@ -97,11 +156,16 @@ class _AddEditLinkSheetState extends ConsumerState<AddEditLinkSheet> {
 
     final now = DateTime.now();
     final url = _linkPreviewService.normalizeUrl(_urlController.text.trim());
+    
+    // Use URL as title if title is empty
+    final title = _titleController.text.trim().isEmpty 
+        ? url 
+        : _titleController.text.trim();
 
     final link = LinkItem(
       id: widget.linkToEdit?.id ?? '',
       url: url,
-      title: _titleController.text.trim(),
+      title: title,
       description: _descriptionController.text.trim(),
       imageUrl: _imageUrl,
       domain: _domain ?? _linkPreviewService.normalizeUrl(url),
@@ -109,6 +173,7 @@ class _AddEditLinkSheetState extends ConsumerState<AddEditLinkSheet> {
       favorite: _isFavorite,
       createdAt: widget.linkToEdit?.createdAt ?? now,
       updatedAt: now,
+      synced: false, // Mark as not synced initially
     );
 
     try {
@@ -122,6 +187,16 @@ class _AddEditLinkSheetState extends ConsumerState<AddEditLinkSheet> {
 
       if (mounted) {
         Navigator.pop(context);
+        // Refresh providers to update UI
+        ref.invalidate(userLinksProvider);
+        ref.invalidate(favoriteLinksProvider);
+        if (link.categoryId != null) {
+          ref.invalidate(linksByCategoryProvider(link.categoryId!));
+        }
+        // Also invalidate old category if it was changed
+        if (widget.linkToEdit?.categoryId != null && widget.linkToEdit?.categoryId != link.categoryId) {
+          ref.invalidate(linksByCategoryProvider(widget.linkToEdit!.categoryId!));
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(widget.linkToEdit == null ? 'Link added!' : 'Link updated!'),
@@ -137,6 +212,8 @@ class _AddEditLinkSheetState extends ConsumerState<AddEditLinkSheet> {
         
         if (isOfflineError) {
           Navigator.pop(context);
+          // Refresh the links list to show the offline link
+          ref.invalidate(userLinksProvider);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(e.toString()),
@@ -263,12 +340,6 @@ class _AddEditLinkSheetState extends ConsumerState<AddEditLinkSheet> {
                     labelText: 'Title',
                     prefixIcon: Icon(Icons.title),
                   ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Please enter a title';
-                    }
-                    return null;
-                  },
                 ),
                 const SizedBox(height: 16),
 
